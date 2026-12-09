@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game architecture
+- Keep game rules in a browser-safe module and enforce live actions in row-locked PostgreSQL RPCs; clients never author authoritative live state.
+- Never expose the live deck or opponents' hands: only return an actor-filtered snapshot, revealing hands after a round ends.
+- Subscribe to room version rows for Realtime and refetch snapshots; version rows contain no private game data.
+- Practice mode is isolated in-memory and clearly labeled; live rooms require a verified account.

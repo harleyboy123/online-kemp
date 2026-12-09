@@ -9,6 +9,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        card: "p-0 h-auto whitespace-normal hover:bg-paper",
+        kemps: "bg-primary text-primary-foreground hover:bg-primary/90 font-bold shadow-sm",
+        counter: "border border-destructive/50 bg-destructive/10 text-destructive hover:bg-destructive/20 font-bold",
+        google: "bg-paper text-ink border border-border hover:bg-paper/90",
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:

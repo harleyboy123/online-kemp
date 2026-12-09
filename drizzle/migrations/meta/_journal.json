@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796786993676,
+      "tag": "0000_kemps_live_game",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796787210568,
+      "tag": "0001_bot_secret_signals",
+      "breakpoints": true
+    }
+  ]
+}
