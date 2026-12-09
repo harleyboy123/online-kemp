@@ -34,3 +34,4 @@ use the editor.
 - Never expose the live deck or opponents' hands: only return an actor-filtered snapshot, revealing hands after a round ends.
 - Subscribe to room version rows for Realtime and refetch snapshots; version rows contain no private game data.
 - Practice mode is isolated in-memory and clearly labeled; live rooms require a verified account.
+- Game sounds use one browser-only AudioContext unlocked by a user gesture, with a master mute and limiter; round-result sounds follow the player's team and play only on a playing-to-result transition.

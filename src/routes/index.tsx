@@ -21,6 +21,8 @@ import {
   Trophy,
   Users,
   Wifi,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
@@ -42,6 +44,7 @@ import {
 import { liveAction } from "@/lib/game/live";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { GameAudio, resultSound } from "@/lib/game/sounds";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -107,6 +110,9 @@ function Index() {
   const [scope, setScope] = useState<"table" | "team">("table");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const audio = useRef<GameAudio | null>(null);
+  const previousPhase = useRef(g.phase);
   const [copied, setCopied] = useState(false);
   const [connected, setConnected] = useState(false);
   const [hideSummary, setHideSummary] = useState(false);
@@ -122,6 +128,26 @@ function Index() {
   const roundEnded = g.phase === "summary" || g.phase === "finished";
   const myTeam = me?.team ?? 0;
   const opponents = g.players.filter((p) => p.team !== myTeam);
+  useEffect(() => {
+    const sound = new GameAudio();
+    audio.current = sound;
+    const unlock = () => sound.unlock();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      sound.dispose();
+      audio.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (previousPhase.current === "playing" && roundEnded) {
+      const sound = resultSound(g.summary, me?.team);
+      if (sound) audio.current?.play(sound);
+    }
+    previousPhase.current = g.phase;
+  }, [g.phase, roundEnded, g.summary, me?.team]);
   useEffect(() => {
     const invited = new URLSearchParams(window.location.search).get("room");
     if (invited) {
@@ -349,6 +375,21 @@ function Index() {
         <div className="flex items-center gap-2 sm:gap-4">
           <Button
             variant="ghost"
+            size="icon"
+            className="text-muted-foreground"
+            aria-label={muted ? "Unmute sounds" : "Mute sounds"}
+            title={muted ? "Unmute sounds" : "Mute sounds"}
+            aria-pressed={muted}
+            onClick={() => {
+              audio.current?.unlock();
+              audio.current?.setMuted(!muted);
+              setMuted(!muted);
+            }}
+          >
+            {muted ? <VolumeX /> : <Volume2 />}
+          </Button>
+          <Button
+            variant="ghost"
             className="text-muted-foreground"
             onClick={() => setModal("rules")}
           >
@@ -531,7 +572,10 @@ function Index() {
                   card={card}
                   selected={selected === i}
                   disabled={!playable || busy}
-                  onClick={() => setSelected(selected === i ? null : i)}
+                  onClick={() => {
+                    if (selected !== i) audio.current?.play("swoosh");
+                    setSelected(selected === i ? null : i);
+                  }}
                 />
               ))}
               {g.phase === "lobby" && (
