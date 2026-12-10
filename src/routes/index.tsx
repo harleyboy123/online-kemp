@@ -45,6 +45,7 @@ import { liveAction } from "@/lib/game/live";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { GameAudio, resultSound } from "@/lib/game/sounds";
+import { PICKUP_NOTICE_MS, pickups, cardName } from "@/lib/game/pickups";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -97,6 +98,12 @@ function Index() {
   const [practice, setPractice] = useState<Practice>(() => createPractice(4, 4, true));
   const [live, setLive] = useState<Game | null>(null);
   const g = live ?? practice;
+  const latestGame = useRef(g);
+  latestGame.current = g;
+  const previousPickupGame = useRef(g);
+  const [pickupNotice, setPickupNotice] = useState<{ name: string; card: number; id: number } | null>(null);
+  const pickupSequence = useRef(0);
+  const pickupChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [modal, setModal] = useState<"rooms" | "rules" | "settings" | "counter" | "auth" | null>(
     null,
@@ -128,6 +135,31 @@ function Index() {
   const roundEnded = g.phase === "summary" || g.phase === "finished";
   const myTeam = me?.team ?? 0;
   const opponents = g.players.filter((p) => p.team !== myTeam);
+  function showPickup(name: string, card: number) {
+    setPickupNotice({ name, card, id: ++pickupSequence.current });
+  }
+  useEffect(() => {
+    const previous = previousPickupGame.current;
+    previousPickupGame.current = g;
+    if (previous.code !== g.code || previous.round !== g.round || g.phase !== "playing") {
+      setPickupNotice(null);
+      return;
+    }
+    for (const { seat, card } of pickups(previous, g)) {
+      if (live && seat !== g.me) continue;
+      const player = g.players.find((p) => p.seat === seat);
+      if (!player) continue;
+      showPickup(player.name, card);
+      if (live) void pickupChannel.current?.send({
+        type: "broadcast", event: "card-pickup", payload: { seat, card, round: g.round },
+      });
+    }
+  }, [g, live]);
+  useEffect(() => {
+    if (!pickupNotice) return;
+    const timer = setTimeout(() => setPickupNotice(null), PICKUP_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [pickupNotice]);
   useEffect(() => {
     const sound = new GameAudio();
     audio.current = sound;
@@ -189,7 +221,14 @@ function Index() {
       }
     };
     const channel = supabase
-      .channel(`kemps-${liveCode}-${Math.random().toString(36).slice(2)}`)
+      .channel(`kemps-${liveCode}`)
+      .on("broadcast", { event: "card-pickup" }, ({ payload }) => {
+        const game = latestGame.current;
+        if (game.code !== liveCode || game.phase !== "playing" || payload?.round !== game.round ||
+          !Number.isInteger(payload?.card) || payload.card < 0 || payload.card >= 52) return;
+        const player = game.players.find((p) => p.seat === payload?.seat);
+        if (player && player.seat !== game.me) showPickup(player.name, payload.card);
+      })
       .on(
         "postgres_changes",
         {
@@ -207,6 +246,7 @@ function Index() {
         setConnected(status === "SUBSCRIBED");
         if (status === "SUBSCRIBED") void read();
       });
+    pickupChannel.current = channel;
     const heartbeat = setInterval(async () => {
       try {
         const id = ++requestNumber.current;
@@ -220,6 +260,7 @@ function Index() {
       cancelled = true;
       if (timer) clearTimeout(timer);
       clearInterval(heartbeat);
+      pickupChannel.current = null;
       void supabase.removeChannel(channel);
       setConnected(false);
     };
@@ -359,6 +400,16 @@ function Index() {
   }
   return (
     <div className="game-shell">
+      {pickupNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-4 left-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground shadow-md"
+        >
+          <Layers3 size={15} className="shrink-0 text-primary" />
+          <span className="min-w-0 break-words"><strong>{pickupNotice.name}</strong> picked up {cardName(pickupNotice.card)}.</span>
+        </div>
+      )}
       <header className="border-b border-border px-5 sm:px-9 h-[76px] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="text-primary">

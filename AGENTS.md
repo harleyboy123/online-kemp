@@ -35,3 +35,4 @@ use the editor.
 - Subscribe to room version rows for Realtime and refetch snapshots; version rows contain no private game data.
 - Practice mode is isolated in-memory and clearly labeled; live rooms require a verified account.
 - Game sounds use one browser-only AudioContext unlocked by a user gesture, with a master mute and limiter; round-result sounds follow the player's team and play only on a playing-to-result transition.
+- Pickup notices use visible-hand changes and ephemeral live broadcasts containing only the seat and publicly picked-up card; never append them to chat or persist a pickup history.
