@@ -1,8 +1,8 @@
 # Kemps
 
-- [ ] Add and verify temporary bottom-left pickup notices without a history.
-- [ ] Include the picked-up card's name in each notice.
-- [ ] Stack recent pickup notices and expire each independently after five seconds.
+- [x] Add and verify temporary bottom-left pickup notices without a history.
+- [x] Include the picked-up card's name in each notice.
+- [x] Stack recent pickup notices and expire each independently after five seconds.
 
 - [x] Build tabletop, practice game, responsive controls and rules.
 - [x] Implement secure live rooms, seat selection, private hands and atomic swaps.

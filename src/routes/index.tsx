@@ -45,7 +45,8 @@ import { liveAction } from "@/lib/game/live";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { GameAudio, resultSound } from "@/lib/game/sounds";
-import { PICKUP_NOTICE_MS, pickups, cardName } from "@/lib/game/pickups";
+import { pickups, cardName } from "@/lib/game/pickups";
+import { usePickupNotices } from "@/hooks/use-pickup-notices";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -101,8 +102,7 @@ function Index() {
   const latestGame = useRef(g);
   latestGame.current = g;
   const previousPickupGame = useRef(g);
-  const [pickupNotice, setPickupNotice] = useState<{ name: string; card: number; id: number } | null>(null);
-  const pickupSequence = useRef(0);
+  const { notices: pickupNotices, show: showPickup, clear: clearPickups } = usePickupNotices();
   const pickupChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [modal, setModal] = useState<"rooms" | "rules" | "settings" | "counter" | "auth" | null>(
@@ -135,14 +135,11 @@ function Index() {
   const roundEnded = g.phase === "summary" || g.phase === "finished";
   const myTeam = me?.team ?? 0;
   const opponents = g.players.filter((p) => p.team !== myTeam);
-  function showPickup(name: string, card: number) {
-    setPickupNotice({ name, card, id: ++pickupSequence.current });
-  }
   useEffect(() => {
     const previous = previousPickupGame.current;
     previousPickupGame.current = g;
     if (previous.code !== g.code || previous.round !== g.round || g.phase !== "playing") {
-      setPickupNotice(null);
+      clearPickups();
       return;
     }
     for (const { seat, card } of pickups(previous, g)) {
@@ -154,12 +151,7 @@ function Index() {
         type: "broadcast", event: "card-pickup", payload: { seat, card, round: g.round },
       });
     }
-  }, [g, live]);
-  useEffect(() => {
-    if (!pickupNotice) return;
-    const timer = setTimeout(() => setPickupNotice(null), PICKUP_NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [pickupNotice]);
+  }, [g, live, showPickup, clearPickups]);
   useEffect(() => {
     const sound = new GameAudio();
     audio.current = sound;
@@ -400,14 +392,17 @@ function Index() {
   }
   return (
     <div className="game-shell">
-      {pickupNotice && (
+      {pickupNotices.length > 0 && (
         <div
-          role="status"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-4 left-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground shadow-md"
+          className="pointer-events-none fixed bottom-4 left-4 z-40 flex max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] flex-col items-start gap-2 overflow-hidden"
         >
-          <Layers3 size={15} className="shrink-0 text-primary" />
-          <span className="min-w-0 break-words"><strong>{pickupNotice.name}</strong> picked up {cardName(pickupNotice.card)}.</span>
+          {pickupNotices.map((notice) => (
+            <div key={notice.id} role="status" className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-xs text-foreground shadow-md">
+              <Layers3 size={15} className="shrink-0 text-primary" />
+              <span className="min-w-0 break-words"><strong>{notice.name}</strong> picked up {cardName(notice.card)}.</span>
+            </div>
+          ))}
         </div>
       )}
       <header className="border-b border-border px-5 sm:px-9 h-[76px] flex items-center justify-between gap-3">

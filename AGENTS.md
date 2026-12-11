@@ -36,3 +36,4 @@ use the editor.
 - Practice mode is isolated in-memory and clearly labeled; live rooms require a verified account.
 - Game sounds use one browser-only AudioContext unlocked by a user gesture, with a master mute and limiter; round-result sounds follow the player's team and play only on a playing-to-result transition.
 - Pickup notices use visible-hand changes and ephemeral live broadcasts containing only the seat and publicly picked-up card; never append them to chat or persist a pickup history.
+- Manage stacked pickup notice lifetimes in a dedicated hook with per-notice timers so later pickups never extend earlier ones.
